@@ -1,0 +1,9 @@
+out/
+pkg/
+*.zip
+*.obj
+*.exp
+*.lib
+# never commit the secret phone links
+pass.cfg
+*-link.txt

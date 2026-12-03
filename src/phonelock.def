@@ -1,0 +1,4 @@
+LIBRARY phonelock
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

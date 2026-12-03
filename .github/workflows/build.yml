@@ -1,0 +1,44 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: write  # create the release on tags
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build
+        shell: cmd
+        run: build.cmd
+      - name: Self-check
+        shell: pwsh
+        run: |
+          # No phone configured on the runner: the filter must hide nothing (fail-open) and keep the password tile.
+          ./out/selftest.exe ./out/phonelock.dll
+          if ($LASTEXITCODE) { exit 1 }
+          foreach ($f in 'install.ps1', 'Setup.ps1', 'toggle.ps1', 'phonepass.ps1') {
+            $null = [ScriptBlock]::Create((Get-Content $f -Raw))  # syntax check
+          }
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item pkg -ItemType Directory | Out-Null
+          Copy-Item out/phonelock.dll, out/phoneguard.exe, out/btscan.exe, Setup.ps1, toggle.ps1, phonepass.ps1 pkg/
+          Compress-Archive pkg/* phonelock.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phonelock
+          path: phonelock.zip
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME phonelock.zip --title $env:GITHUB_REF_NAME --generate-notes
