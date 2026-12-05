@@ -45,14 +45,23 @@ function Lock-Pc {
 Add-Type -AssemblyName System.Net.Http
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $since = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()  # ignore anything sent before start
+# ntfy sends a keepalive about every 45 s. A connection that dies without being closed (network hiccup) never
+# delivers another line, so longer silence than this means: drop it and reconnect.
+$silentMax = [timespan]::FromSeconds(120)
 while ($true) {
     try {
         $client = [Net.Http.HttpClient]::new()
         $client.Timeout = [Threading.Timeout]::InfiniteTimeSpan
-        $reader = [IO.StreamReader]::new($client.GetStreamAsync("https://ntfy.sh/$topic/json?since=$since").Result)
+        $connect = $client.GetStreamAsync("https://ntfy.sh/$topic/json?since=$since")
+        if (-not $connect.Wait(30000)) { throw 'no answer from ntfy.sh within 30 s' }
+        $reader = [IO.StreamReader]::new($connect.Result)
         $next = $reader.ReadLineAsync()
+        $heard = Get-Date
         while ($true) {
-            if ($next.Wait(3000)) {
+            if (-not $next.Wait(3000)) {
+                if ((Get-Date) - $heard -gt $silentMax) { Write-Log 'pass   no keepalive for 2 min, reconnecting'; break }
+            } else {
+                $heard = Get-Date
                 $line = $next.Result
                 if ($null -eq $line) { break }  # server closed the stream: reconnect
                 $msg = $line | ConvertFrom-Json
