@@ -5,6 +5,7 @@
 #   Setup.ps1 -Uninstall   remove everything
 param([switch]$Settings, [switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
+$version = '0.1.2'   # bump with each release tag (v0.1.2); the leitstand dashboard compares the two
 $clsid = '{7a0a3d49-377b-4f70-ac90-1b53a9aa8064}'
 $dir = "$env:ProgramFiles\PhoneLock"   # not %LOCALAPPDATA%: LogonUI loads the DLL as SYSTEM, so only admins may write it
 $filterKey = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Provider Filters\$clsid"
